@@ -89,15 +89,22 @@ RP1_DCD="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=$TMP_DIR/cxlt
      -device cxl-type3,bus=root_port13,memdev=cxl-mem1,lsa=cxl-lsa1,nonvolatile-dc-memdev=cxl-dcd0,volatile-memdev=cxl-mem2,id=cxl-dcd0,num-dc-regions=2\
      -M cxl-fmw.0.targets.0=cxl.1,cxl-fmw.0.size=4G,cxl-fmw.0.interleave-granularity=8k"
 
-M2="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=$TMP_DIR/cxltest.raw,size=512M \
-    -object memory-backend-file,id=cxl-lsa1,share=on,mem-path=$TMP_DIR/lsa.raw,size=512M \
-    -object memory-backend-file,id=cxl-mem2,share=on,mem-path=$TMP_DIR/cxltest2.raw,size=512M \
-    -object memory-backend-file,id=cxl-lsa2,share=on,mem-path=$TMP_DIR/lsa2.raw,size=512M \
+M1="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=$TMP_DIR/cxltest.raw,size=512M \
+    -object memory-backend-file,id=cxl-lsa1,share=on,mem-path=$TMP_DIR/lsa.raw,size=4K \
     -device pxb-cxl,bus_nr=12,bus=pcie.0,id=cxl.1 \
     -device cxl-rp,port=0,bus=cxl.1,id=root_port13,chassis=0,slot=2 \
-    -device cxl-type3,bus=root_port13,memdev=cxl-mem1,lsa=cxl-lsa1,id=cxl-pmem0 \
+    -device cxl-type3,bus=root_port13,memdev=cxl-mem1,lsa=cxl-lsa1,sn=1,id=cxl-pmem0 \
+    -M cxl-fmw.0.targets.0=cxl.1,cxl-fmw.0.size=4G,cxl-fmw.0.interleave-granularity=8k"
+
+M2="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=$TMP_DIR/cxltest.raw,size=512M \
+    -object memory-backend-file,id=cxl-lsa1,share=on,mem-path=$TMP_DIR/lsa.raw,size=4K \
+    -object memory-backend-file,id=cxl-mem2,share=on,mem-path=$TMP_DIR/cxltest2.raw,size=512M \
+    -object memory-backend-file,id=cxl-lsa2,share=on,mem-path=$TMP_DIR/lsa2.raw,size=4K \
+    -device pxb-cxl,bus_nr=12,bus=pcie.0,id=cxl.1 \
+    -device cxl-rp,port=0,bus=cxl.1,id=root_port13,chassis=0,slot=2 \
+    -device cxl-type3,bus=root_port13,memdev=cxl-mem1,lsa=cxl-lsa1,sn=1,id=cxl-pmem0 \
     -device cxl-rp,port=1,bus=cxl.1,id=root_port14,chassis=0,slot=3 \
-    -device cxl-type3,bus=root_port14,memdev=cxl-mem2,lsa=cxl-lsa2,id=cxl-pmem1 \
+    -device cxl-type3,bus=root_port14,memdev=cxl-mem2,lsa=cxl-lsa2,sn=2,id=cxl-pmem1 \
     -M cxl-fmw.0.targets.0=cxl.1,cxl-fmw.0.size=4G,cxl-fmw.0.interleave-granularity=8k"
 
 HB2="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=$TMP_DIR/cxltest.raw,size=512M \
@@ -147,7 +154,7 @@ run_qemu() {
     if [ "$1" != "" ];then
         topo="$1"
     fi
-    cleanup
+#    cleanup
 
     echo "QEMU=$QEMU" > $run_opts_file
     echo "KERNEL_PATH=$KERNEL_PATH" >> $run_opts_file
@@ -174,7 +181,7 @@ run_qemu() {
         ${net_config} \
         ${telnet_config} \
         -drive file=${QEMU_IMG},index=0,media=disk,format=$format \
-        -machine q35,cxl=on -m 8G,maxmem=32G,slots=8 \
+        -machine q35,cxl=on -m 2G,maxmem=8G,slots=8 \
         -virtfs local,path=${MODULES_DIR},mount_tag=modshare,security_model=mapped \
         -virtfs local,path=${DEVEL_DIR},mount_tag=homeshare,security_model=mapped \
         $topo" > $TMP_DIR/cmd
@@ -190,10 +197,10 @@ run_qemu() {
         ${net_config} \
         ${telnet_config} \
         -drive file=${QEMU_IMG},index=0,media=disk,format=$format \
-        -machine q35,cxl=on -m 8G,maxmem=32G,slots=8 \
+        -machine q35,cxl=on -m 4G,maxmem=8G,slots=8 \
         -virtfs local,path=${MODULES_DIR},mount_tag=modshare,security_model=mapped \
         -virtfs local,path=${DEVEL_DIR},mount_tag=homeshare,security_model=mapped \
-        $topo 1>&$TMP_DIR/qemu.log &
+        $topo -nographic 1>&$TMP_DIR/qemu.log &
 
     if [ "$accel_mode" == "kvm" ];then
         sleep 2
@@ -428,6 +435,8 @@ get_cxl_topology() {
         topo=$RP1
     elif [ "$1" == "hb2" ];then
         topo=$HB2
+    elif [ "$1" == "m1" ];then
+        topo=$M1
     elif [ "$1" == "m2" ];then
         topo=$M2
     else
@@ -572,7 +581,7 @@ create_qemu_image() {
     echo_task "Create qemu image: $QEMU_IMG"
     IMG=$QEMU_IMG_ROOT/qemu.img
     DIR=$QEMU_IMG_ROOT/img_dir
-    qemu-img create $IMG 16g
+    $QEMU_ROOT/build/qemu-img create $IMG 16g
     sudo mkfs.ext4 $IMG
     mkdir $DIR
     echo_task "mount -o loop $IMG $DIR"
@@ -631,7 +640,7 @@ mount -t 9p -o trans=virtio modshare /lib/modules
     fi
 
     echo_task "Convert raw image to qcow2"
-    qemu-img convert -O qcow2 $IMG $QEMU_IMG_ROOT/qemu-image.qcow2
+    $QEMU_ROOT/build/qemu-img convert -O qcow2 $IMG $QEMU_IMG_ROOT/qemu-image.qcow2
     rmdir $DIR
     rm $IMG
     rm -f  $QEMU_IMG_ROOT/authorized_keys
