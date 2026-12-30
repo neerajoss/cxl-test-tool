@@ -5,14 +5,24 @@ All the run configuration options are defined in .vars.config. This options will
 Also, all the URLs related to git clone operation is defined there.
 The easiest way to generate the file is to copy run_vars.example and make the change as needed.
 
-* qemu launch command string is stored: /tmp/cmd
-* qemu topology used: /tmp/topo
-* qemu run output: /tmp/qemu.log
+* qemu launch command string is stored: $DEVEL_DIR/tmp/cmd
+* qemu topology used: $DEVEL_DIR/tmp/topo
+* qemu run output: $DEVEL_DIR/tmp/qemu.log
+
+## create CXL Development Environment
+bash cxl-tool.sh --create-cxl-env
+
+This will create CXL Development Environment at $DEVEL_DIR as updated by user in .vars.config file
+- It generates qcow2 image under $DEVEL_DIR/images
+- It Clones and builds Qemu Source at $DEVEL_DIR/qemu
+- It Clones builds and install kernel Source at $DEVEL_DIR/linux_fixes
+- It launches qemu VM from $DEVEL_DIR/qemu/build/qemu-system-x86_64
+- It Clones and builds ndctl on running VM
 
 ## create qemu image
-bash cxl-tool.sh --create-image --image /tmp/qemu.img
+bash cxl-tool.sh --create-image
 
-This will generate qcow2 image under /tmp/ that can be used by the following steps.
+This will generate qcow2 image under $DEVEL_DIR/impaes/ that can be used by the following steps.
 
 ## git clone, configure and compile qemu
 bash cxl-tool.sh --setup-qemu
@@ -27,7 +37,7 @@ bash cxl-tool.sh --setup-kernel
 bash cxl-tool.sh --deploy-kernel
 
 ## run qemu
-bash cxl-tool.sh --run -A kvm -T m2 
+bash cxl-tool.sh --run -A kvm -T m2
 
 ## run qemu with cxl topology generated from .cxl-topology.xml file
 bash cxl-tool.sh --run -A kvm --create-topo

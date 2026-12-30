@@ -3,22 +3,48 @@ extra_opts=""
 
 default_vars_file=./.vars.config
 opt_vars_file=""
-image_name=""
 qmp_file=""
 
-top_file=/tmp/topo.txt
-cmd_file=/tmp/cmd
+if [ ! -f $default_vars_file ];then
+    echo "default vars file not found!"
+    echo "Create .vars.config based on run_vars.example file"
+    exit 1
+else
+    source "$default_vars_file"
 
-echo '
-rp=13
-mem_id=0
-slot=2
-chassis=0
-bus=1
-bus_nr=12
-fmw=0
-' > /tmp/cxl-val
+    ## Create Development Component Directories
+    if [ ! -d "$DEVEL_DIR" ]; then
+        mkdir -p $DEVEL_DIR
+    fi
 
+    if [ ! -d "$TMP_DIR" ]; then
+        mkdir -p $TMP_DIR
+    fi
+
+    if [ ! -d "$QEMU_ROOT" ]; then
+        mkdir -p $QEMU_ROOT
+    fi
+
+    # KERNEL_ROOT directory is created at kernel_setup
+    if [ ! -d "$QEMU_IMG_ROOT" ]; then
+        mkdir -p $QEMU_IMG_ROOT
+    fi
+
+    if [ ! -d "$MODULES_DIR" ]; then
+        mkdir -p $MODULES_DIR
+    fi
+fi
+
+# REVISIT: Seems Not used, can delete
+#echo '
+#rp=13
+#mem_id=0
+#slot=2
+#chassis=0
+#bus=1
+#bus_nr=12
+#fmw=0
+#' > $TMP_DIR/cxl-val
 
 warning() {
     echo "Warning: $@"
@@ -45,29 +71,28 @@ create_topology() {
     echo "$s"
 }
 
-
-RP1="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=/tmp/cxltest.raw,size=512M \
-     -object memory-backend-file,id=cxl-lsa1,share=on,mem-path=/tmp/lsa.raw,size=512M \
+RP1="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=$TMP_DIR/cxltest.raw,size=512M \
+     -object memory-backend-file,id=cxl-lsa1,share=on,mem-path=$TMP_DIR/lsa.raw,size=512M \
      -device pxb-cxl,bus_nr=12,bus=pcie.0,id=cxl.1 \
      -device cxl-rp,port=0,bus=cxl.1,id=root_port13,chassis=0,slot=2 \
      -device cxl-type3,bus=root_port13,memdev=cxl-mem1,lsa=cxl-lsa1,id=cxl-pmem0 \
      -M cxl-fmw.0.targets.0=cxl.1,cxl-fmw.0.size=4G,cxl-fmw.0.interleave-granularity=8k"
 
-RP1_DCD="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=/tmp/cxltest.raw,size=512M \
-	 -object memory-backend-file,id=cxl-mem2,share=on,mem-path=/tmp/cxltest2.raw,size=2048M \
-	 -object memory-backend-file,id=cxl-dcd0,share=on,mem-path=/tmp/cxltest-dcd.raw,size=4096M \
-     -object memory-backend-file,id=cxl-lsa1,share=on,mem-path=/tmp/lsa.raw,size=512M \
-     -object memory-backend-file,id=cxl-lsa3,share=on,mem-path=/tmp/lsa2.raw,size=512M \
+RP1_DCD="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=$TMP_DIR/cxltest.raw,size=512M \
+	 -object memory-backend-file,id=cxl-mem2,share=on,mem-path=$TMP_DIR/cxltest2.raw,size=2048M \
+	 -object memory-backend-file,id=cxl-dcd0,share=on,mem-path=$TMP_DIR/cxltest-dcd.raw,size=4096M \
+     -object memory-backend-file,id=cxl-lsa1,share=on,mem-path=$TMP_DIR/lsa.raw,size=512M \
+     -object memory-backend-file,id=cxl-lsa3,share=on,mem-path=$TMP_DIR/lsa2.raw,size=512M \
      -device pxb-cxl,bus_nr=12,bus=pcie.0,id=cxl.1 \
      -device cxl-rp,port=0,bus=cxl.1,id=root_port13,chassis=0,slot=2 \
      -device cxl-rp,port=1,bus=cxl.1,id=root_port14,chassis=0,slot=3 \
      -device cxl-type3,bus=root_port13,memdev=cxl-mem1,lsa=cxl-lsa1,nonvolatile-dc-memdev=cxl-dcd0,volatile-memdev=cxl-mem2,id=cxl-dcd0,num-dc-regions=2\
      -M cxl-fmw.0.targets.0=cxl.1,cxl-fmw.0.size=4G,cxl-fmw.0.interleave-granularity=8k"
 
-M2="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=/tmp/cxltest.raw,size=512M \
-    -object memory-backend-file,id=cxl-lsa1,share=on,mem-path=/tmp/lsa.raw,size=512M \
-    -object memory-backend-file,id=cxl-mem2,share=on,mem-path=/tmp/cxltest2.raw,size=512M \
-    -object memory-backend-file,id=cxl-lsa2,share=on,mem-path=/tmp/lsa2.raw,size=512M \
+M2="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=$TMP_DIR/cxltest.raw,size=512M \
+    -object memory-backend-file,id=cxl-lsa1,share=on,mem-path=$TMP_DIR/lsa.raw,size=512M \
+    -object memory-backend-file,id=cxl-mem2,share=on,mem-path=$TMP_DIR/cxltest2.raw,size=512M \
+    -object memory-backend-file,id=cxl-lsa2,share=on,mem-path=$TMP_DIR/lsa2.raw,size=512M \
     -device pxb-cxl,bus_nr=12,bus=pcie.0,id=cxl.1 \
     -device cxl-rp,port=0,bus=cxl.1,id=root_port13,chassis=0,slot=2 \
     -device cxl-type3,bus=root_port13,memdev=cxl-mem1,lsa=cxl-lsa1,id=cxl-pmem0 \
@@ -75,15 +100,14 @@ M2="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=/tmp/cxltest.raw,s
     -device cxl-type3,bus=root_port14,memdev=cxl-mem2,lsa=cxl-lsa2,id=cxl-pmem1 \
     -M cxl-fmw.0.targets.0=cxl.1,cxl-fmw.0.size=4G,cxl-fmw.0.interleave-granularity=8k"
 
-
-HB2="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=/tmp/cxltest.raw,size=512M \
-     -object memory-backend-file,id=cxl-mem2,share=on,mem-path=/tmp/cxltest2.raw,size=512M \
-     -object memory-backend-file,id=cxl-mem3,share=on,mem-path=/tmp/cxltest3.raw,size=512M \
-     -object memory-backend-file,id=cxl-mem4,share=on,mem-path=/tmp/cxltest4.raw,size=512M \
-     -object memory-backend-file,id=cxl-lsa1,share=on,mem-path=/tmp/lsa.raw,size=512M \
-     -object memory-backend-file,id=cxl-lsa2,share=on,mem-path=/tmp/lsa2.raw,size=512M \
-     -object memory-backend-file,id=cxl-lsa3,share=on,mem-path=/tmp/lsa3.raw,size=512M \
-     -object memory-backend-file,id=cxl-lsa4,share=on,mem-path=/tmp/lsa4.raw,size=512M \
+HB2="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=$TMP_DIR/cxltest.raw,size=512M \
+     -object memory-backend-file,id=cxl-mem2,share=on,mem-path=$TMP_DIR/cxltest2.raw,size=512M \
+     -object memory-backend-file,id=cxl-mem3,share=on,mem-path=$TMP_DIR/cxltest3.raw,size=512M \
+     -object memory-backend-file,id=cxl-mem4,share=on,mem-path=$TMP_DIR/cxltest4.raw,size=512M \
+     -object memory-backend-file,id=cxl-lsa1,share=on,mem-path=$TMP_DIR/lsa.raw,size=512M \
+     -object memory-backend-file,id=cxl-lsa2,share=on,mem-path=$TMP_DIR/lsa2.raw,size=512M \
+     -object memory-backend-file,id=cxl-lsa3,share=on,mem-path=$TMP_DIR/lsa3.raw,size=512M \
+     -object memory-backend-file,id=cxl-lsa4,share=on,mem-path=$TMP_DIR/lsa4.raw,size=512M \
      -device pxb-cxl,bus_nr=12,bus=pcie.0,id=cxl.1 \
      -device pxb-cxl,bus_nr=222,bus=pcie.0,id=cxl.2 \
      -device cxl-rp,port=0,bus=cxl.1,id=root_port13,chassis=0,slot=2 \
@@ -96,15 +120,14 @@ HB2="-object memory-backend-file,id=cxl-mem1,share=on,mem-path=/tmp/cxltest.raw,
      -device cxl-type3,bus=root_port16,memdev=cxl-mem4,lsa=cxl-lsa4,id=cxl-pmem3 \
      -M cxl-fmw.0.targets.0=cxl.1,cxl-fmw.0.targets.1=cxl.2,cxl-fmw.0.size=4G,cxl-fmw.0.interleave-granularity=8k"
 
-
-SW="-object memory-backend-file,id=cxl-mem0,share=on,mem-path=/tmp/cxltest.raw,size=512M \
-    -object memory-backend-file,id=cxl-mem1,share=on,mem-path=/tmp/cxltest1.raw,size=512M \
-    -object memory-backend-file,id=cxl-mem2,share=on,mem-path=/tmp/cxltest2.raw,size=512M \
-    -object memory-backend-file,id=cxl-mem3,share=on,mem-path=/tmp/cxltest3.raw,size=512M \
-    -object memory-backend-file,id=cxl-lsa0,share=on,mem-path=/tmp/lsa0.raw,size=512M \
-    -object memory-backend-file,id=cxl-lsa1,share=on,mem-path=/tmp/lsa1.raw,size=512M \
-    -object memory-backend-file,id=cxl-lsa2,share=on,mem-path=/tmp/lsa2.raw,size=512M \
-    -object memory-backend-file,id=cxl-lsa3,share=on,mem-path=/tmp/lsa3.raw,size=512M \
+SW="-object memory-backend-file,id=cxl-mem0,share=on,mem-path=$TMP_DIR/cxltest.raw,size=512M \
+    -object memory-backend-file,id=cxl-mem1,share=on,mem-path=$TMP_DIR/cxltest1.raw,size=512M \
+    -object memory-backend-file,id=cxl-mem2,share=on,mem-path=$TMP_DIR/cxltest2.raw,size=512M \
+    -object memory-backend-file,id=cxl-mem3,share=on,mem-path=$TMP_DIR/cxltest3.raw,size=512M \
+    -object memory-backend-file,id=cxl-lsa0,share=on,mem-path=$TMP_DIR/lsa0.raw,size=512M \
+    -object memory-backend-file,id=cxl-lsa1,share=on,mem-path=$TMP_DIR/lsa1.raw,size=512M \
+    -object memory-backend-file,id=cxl-lsa2,share=on,mem-path=$TMP_DIR/lsa2.raw,size=512M \
+    -object memory-backend-file,id=cxl-lsa3,share=on,mem-path=$TMP_DIR/lsa3.raw,size=512M \
     -device pxb-cxl,bus_nr=12,bus=pcie.0,id=cxl.1 \
     -device cxl-rp,port=0,bus=cxl.1,id=root_port0,chassis=0,slot=0 \
     -device cxl-rp,port=1,bus=cxl.1,id=root_port1,chassis=0,slot=1 \
@@ -149,12 +172,12 @@ run_qemu() {
         -nographic \
         ${SHARED_CFG} \
         ${net_config} \
+        ${telnet_config} \
         -drive file=${QEMU_IMG},index=0,media=disk,format=$format \
         -machine q35,cxl=on -m 8G,maxmem=32G,slots=8 \
-        -monitor telnet:127.0.0.1:12345,server,nowait \
-        -virtfs local,path=/lib/modules,mount_tag=modshare,security_model=mapped \
-        -virtfs local,path=/home/fan,mount_tag=homeshare,security_model=mapped \
-        $topo" > $cmd_file
+        -virtfs local,path=${MODULES_DIR},mount_tag=modshare,security_model=mapped \
+        -virtfs local,path=${DEVEL_DIR},mount_tag=homeshare,security_model=mapped \
+        $topo" > $TMP_DIR/cmd
 
     ${QEMU} -s $extra_opts \
         -kernel ${KERNEL_PATH} \
@@ -165,12 +188,12 @@ run_qemu() {
         -nographic \
         ${SHARED_CFG} \
         ${net_config} \
-        -monitor telnet:127.0.0.1:12345,server,nowait \
+        ${telnet_config} \
         -drive file=${QEMU_IMG},index=0,media=disk,format=$format \
         -machine q35,cxl=on -m 8G,maxmem=32G,slots=8 \
-        -virtfs local,path=/lib/modules,mount_tag=modshare,security_model=mapped \
-        -virtfs local,path=/home/fan,mount_tag=homeshare,security_model=mapped \
-        $topo 1>&/tmp/qemu.log &
+        -virtfs local,path=${MODULES_DIR},mount_tag=modshare,security_model=mapped \
+        -virtfs local,path=${DEVEL_DIR},mount_tag=homeshare,security_model=mapped \
+        $topo 1>&$TMP_DIR/qemu.log &
 
     if [ "$accel_mode" == "kvm" ];then
         sleep 2
@@ -179,8 +202,8 @@ run_qemu() {
     fi
     running=`ps -ef | grep qemu-system-x86_64 | grep -c raw`
     if [ $running -gt 0 ];then
-        echo "QEMU:running" > /tmp/qemu-status
-        echo "QEMU instance is up, access it: ssh root@localhost -p $ssh_port"
+        echo "QEMU:running" > $TMP_DIR/qemu-status
+        echo "QEMU instance is up, access it: ssh root@localhost -p $SSH_PORT"
         sleep 2
     else
         echo "Qemu: start Fail!"
@@ -188,15 +211,15 @@ run_qemu() {
 }
 
 shutdown_qemu() {
-    if [ ! -f /tmp/qemu-status ];then
+    if [ ! -f $TMP_DIR/qemu-status ];then
         echo "Warning: qemu is not running, skip shutdown!"
     fi
-    running=`cat /tmp/qemu-status | grep -c "QEMU:running"`
+    running=`cat $TMP_DIR/qemu-status | grep -c "QEMU:running"`
     if [ $running -eq 0 ];then
         echo "Warning: qemu is not running, skip shutdown!"
     else
-        ssh root@localhost -p $ssh_port "poweroff"
-        echo "" > /tmp/qemu-status
+        ssh root@localhost -p $SSH_PORT "poweroff"
+        echo "" > $TMP_DIR/qemu-status
         echo "Qemu: shutdown"
     fi
 }
@@ -205,28 +228,28 @@ load_cxl_driver() {
     echo_task "install cxl modules"
 
     echo "Loading cxl drivers: modprobe -a cxl_acpi cxl_core cxl_pci cxl_port cxl_mem cxl_pmem"
-    ssh root@localhost -p $ssh_port "modprobe -a cxl_acpi cxl_core cxl_pci cxl_port cxl_mem"
+    ssh root@localhost -p $SSH_PORT "modprobe -a cxl_acpi cxl_core cxl_pci cxl_port cxl_mem"
     echo "Loading nd_pmem for creating region for cxl pmem"
-    ssh root@localhost -p $ssh_port "modprobe -a nd_pmem"
+    ssh root@localhost -p $SSH_PORT "modprobe -a nd_pmem"
     echo "Loading dax related drivers"
-    ssh root@localhost -p $ssh_port "modprobe -a dax device_dax"
+    ssh root@localhost -p $SSH_PORT "modprobe -a dax device_dax"
 
     echo
-    ssh root@localhost -p $ssh_port "lsmod"
+    ssh root@localhost -p $SSH_PORT "lsmod"
 }
 
 unload_cxl_driver() {
     echo_task "uninstall cxl modules"
 
-    echo "remove cxl drivers" 
-    ssh root@localhost -p $ssh_port "rmmod -f cxl_pmem cxl_mem cxl_port cxl_pci cxl_acpi cxl_pmu cxl_core"
-    echo "remove nd_pmem" 
-    ssh root@localhost -p $ssh_port "rmmod -f nd_pmem"
+    echo "remove cxl drivers"
+    ssh root@localhost -p $SSH_PORT "rmmod -f cxl_pmem cxl_mem cxl_port cxl_pci cxl_acpi cxl_pmu cxl_core"
+    echo "remove nd_pmem"
+    ssh root@localhost -p $SSH_PORT "rmmod -f nd_pmem"
     echo "remove dax related drivers"
-    ssh root@localhost -p $ssh_port "rmmod -f device_dax dax nd_btt libnvdimm"
+    ssh root@localhost -p $SSH_PORT "rmmod -f device_dax dax nd_btt libnvdimm"
 
     echo
-    ssh root@localhost -p $ssh_port "lsmod"
+    ssh root@localhost -p $SSH_PORT "lsmod"
 }
 
 
@@ -243,10 +266,10 @@ create_cxl_dc_region() {
           echo  decoder2.0 > /sys/bus/cxl/devices/\$region/target0; \
           echo 1 > /sys/bus/cxl/devices/\$region/commit; \
           echo \$region > /sys/bus/cxl/drivers/cxl_region/bind"
-    ssh root@localhost -p $ssh_port "$cmd_str"
+    ssh root@localhost -p $SSH_PORT "$cmd_str"
 
     echo_task "Show dc region"
-    ssh root@localhost -p $ssh_port "cxl list -i"
+    ssh root@localhost -p $SSH_PORT "cxl list -i"
 }
 
 issue_qmp_cmd() {
@@ -275,6 +298,9 @@ reset_qemu() {
     run_qemu "$topo"
 }
 
+example() {
+    cat README.md
+}
 
 help() {
     echo "Usage: $0 [OPTION]..."
@@ -295,6 +321,7 @@ help() {
     -BQ,--build-qemu \t\t flag to build qemu
     -I,--create \t\t create qemu image
     --install-ndctl \t\t flag to install ndctl
+    --create-cxl-env \t\t flag to setup CXL Development Environment at $DEVEL_DIR
     --ndctl-url \t\t url to git clone ndctl
     --qemu-url \t\t\t url to git clone ndctl
     --kernel-url \t\t url to git clone ndctl
@@ -321,22 +348,23 @@ help() {
     --create-ram-region \t Create a regular ram region for volatile memory mem0
     --disable-region \t\t disable a region (region0 by default)
     --destroy-region \t\t destroy a region (region0 by default)
-    --issue-qmp \t\t issue qmp command to VM for poison injection, dc extent add/release 
+    --issue-qmp \t\t issue qmp command to VM for poison injection, dc extent add/release
     -H,--help \t\t\t display help information
     '
 }
 
 cleanup() {
-    rm -f /tmp/hmem*.raw
-    rm -f /tmp/*lsa*.raw
-    rm -f /tmp/cxltest*.raw
+    rm -f $TMP_DIR/hmem*.raw
+    rm -f $TMP_DIR/*lsa*.raw
+    rm -f $TMP_DIR/cxltest*.raw
 }
 
 set_default_options(){
-    num_cpus=1
+    num_cpus=4
     TOPO='rp1'
     build_qemu=false
     deploy_kernel=false
+    create_cxl_env=false
     create_image=false
     setup_qemu=false
     setup_kernel=false
@@ -378,6 +406,7 @@ display_options() {
     print_key_value " Topology" "$TOPO if no create-topo"
     print_key_value " build_qemu" "$build_qemu "
     print_key_value " deploy_kernel" "$deploy_kernel"
+    print_key_value " create_cxl_env" "$create_cxl_env "
     print_key_value " create_image" "$create_image "
     print_key_value " run\t" "$run "
     print_key_value " shutdown" "$shutdown "
@@ -442,16 +471,16 @@ create_cxl_region() {
     load_cxl_driver
 
     echo_task "Show cxl device: cxl list -iu"
-    ssh root@localhost -p $ssh_port "cxl list -iu"
+    ssh root@localhost -p $SSH_PORT "cxl list -iu"
 
-    echo 
+    echo
     echo "create region"
-    ssh root@localhost -p $ssh_port "cxl create-region -m -d decoder0.0 -w 1 mem0 -s 512M -t $mode"
+    ssh root@localhost -p $SSH_PORT "cxl create-region -m -d decoder0.0 -w 1 mem0 -s 512M -t $mode"
 
     echo_task "Show cxl device: cxl list -iu"
-    ssh root@localhost -p $ssh_port "cxl list -iu"
+    ssh root@localhost -p $SSH_PORT "cxl list -iu"
     if [ "$mode" == "ram" ];then
-        ssh root@localhost -p $ssh_port "lsmem"
+        ssh root@localhost -p $SSH_PORT "lsmem"
     fi
 }
 
@@ -460,9 +489,9 @@ destroy_cxl_region() {
     if [ "$1" != "" ];then
         region=$1
     fi
-    ssh root@localhost -p $ssh_port "cxl destroy-region $region -f"
+    ssh root@localhost -p $SSH_PORT "cxl destroy-region $region -f"
     echo_task "Show cxl device: cxl list -iu"
-    ssh root@localhost -p $ssh_port "cxl list -iu"
+    ssh root@localhost -p $SSH_PORT "cxl list -iu"
 }
 
 disable_cxl_region() {
@@ -470,61 +499,79 @@ disable_cxl_region() {
     if [ "$1" != "" ];then
         region=$1
     fi
-    ssh root@localhost -p $ssh_port "cxl disable-region $region -f"
+    ssh root@localhost -p $SSH_PORT "cxl disable-region $region -f"
     echo_task "Show cxl device: cxl list -iu"
-    ssh root@localhost -p $ssh_port "cxl list -iu"
+    ssh root@localhost -p $SSH_PORT "cxl list -iu"
 }
 
 setup_cxl_memory() {
     load_cxl_driver
 
     echo "Show cxl device: cxl list -iu"
-    ssh root@localhost -p $ssh_port "cxl list -iu"
+    ssh root@localhost -p $SSH_PORT "cxl list -iu"
 
-    echo 
+    echo
     echo "create region"
-    ssh root@localhost -p $ssh_port "cxl create-region -m -d decoder0.0 -w 1 mem0 -s 512M --debug"
+    ssh root@localhost -p $SSH_PORT "cxl create-region -m -d decoder0.0 -w 1 mem0 -s 512M --debug"
 
-    echo 
+    echo
     echo "create namespace"
-    ssh root@localhost -p $ssh_port "ndctl create-namespace -m dax -r region0"
+    ssh root@localhost -p $SSH_PORT "ndctl create-namespace -m dax -r region0"
 
-    echo 
+    echo
     echo "daxctl reconfigure-device --mode=system-ram --no-online dax0.0"
-    ssh root@localhost -p $ssh_port "daxctl reconfigure-device --mode=system-ram --no-online dax0.0"
+    ssh root@localhost -p $SSH_PORT "daxctl reconfigure-device --mode=system-ram --no-online dax0.0"
 
-    echo 
+    echo
     echo "online memory"
-    ssh root@localhost -p $ssh_port "daxctl online-memory dax0.0"
+    ssh root@localhost -p $SSH_PORT "daxctl online-memory dax0.0"
 
-    echo 
+    echo
     echo "show memory"
-    ssh root@localhost -p $ssh_port "lsmem"
+    ssh root@localhost -p $SSH_PORT "lsmem"
 }
 
 kernel_deploy() {
     echo_task "build kernel and install modules"
     build_source_code $KERNEL_ROOT
-    sudo make modules_install
+    #sudo make modules_install
+    # Install to $MODULES_DIR and share it with VM
+    sudo make INSTALL_MOD_PATH=$MODULES_DIR modules_install
+    # INSTALL_MOD_PATH created lib/modules/<actual modules floder> folder in $MODULES_DIR
+    # so copy the actual modules folder and remove extra lib/modules folder
+    sudo mv $MODULES_DIR/lib/modules/* $MODULES_DIR
+    sudo rm -rf $MODULES_DIR/lib
     echo_task "build kernel and install modules--done"
 }
 
 display_dmesg() {
-    ssh root@localhost -p $ssh_port "dmesg | grep cxl | grep -v Doorbell | grep -v 0x4102"
+    ssh root@localhost -p $SSH_PORT "dmesg | grep cxl | grep -v Doorbell | grep -v 0x4102"
 }
 
 create_qemu_image() {
+    echo_task "Creating Qemu Image $QEMU_IMG ..."
+    if [ -f "$QEMU_IMG" ]; then
+        echo_task "Previous $QEMU_IMG already exists ..."
+        echo -n "Want to create again (1) or Go ahead with existing (any key): "
+        read choice
+
+        if [ "$choice" != "1" ]; then
+            echo -n "$QEMU_IMG already exists, so go ahead with existing one ..."
+            exit 0
+        fi
+    fi
+
     echo -e 'network:
     version: 2
     renderer: networkd
     ethernets:
         enp0s2:
             dhcp4: true
-    ' > /tmp/netplan-config.yaml
+    ' > $QEMU_IMG_ROOT/netplan-config.yaml
 
-    echo_task "Create qemu image: $image_name"
-    IMG=$image_name
-    DIR=/tmp/img_dir
+    echo_task "Create qemu image: $QEMU_IMG"
+    IMG=$QEMU_IMG_ROOT/qemu.img
+    DIR=$QEMU_IMG_ROOT/img_dir
     qemu-img create $IMG 16g
     sudo mkfs.ext4 $IMG
     mkdir $DIR
@@ -535,44 +582,64 @@ create_qemu_image() {
         exit 1
     fi
 
-    echo_task "debootstrap --arch amd64 stable $DIR"
-    sudo debootstrap --arch amd64 stable $DIR
+    if [ $QEMU_IMG_TYPE == "debian" ]; then
+       echo_task "debootstrap --arch amd64 stable $DIR"
+       sudo debootstrap --arch amd64 stable $DIR
+    else
+       echo_task "debootstrap --arch amd64 jammy $DIR"
+       sudo debootstrap --arch amd64 jammy $DIR
+    fi
     if [ $? -ne 0 ];then
         echo_task "debootstrap failed"
+        sudo umount $DIR
+        rmdir $DIR
+        rm $IMG
         exit 1
     fi
 
     echo_task "Copy ssh key to guest"
-    sudo mkdir $DIR/root/.ssh
-    cat ~/.ssh/*.pub > /tmp/authorized_keys
-    sudo cp /tmp/authorized_keys $DIR/root/.ssh/
+    sudo mkdir -p $DIR/root/.ssh
+    cat ~/.ssh/*.pub > $QEMU_IMG_ROOT/authorized_keys
+    sudo cp $QEMU_IMG_ROOT/authorized_keys $DIR/root/.ssh/
 
-    echo_task "cp $/tmp/netplan-config.yaml $DIR/etc/netplan"
+    echo_task "cp $QEMU_IMG_ROOT/netplan-config.yaml $DIR/etc/netplan"
     sudo mkdir -p $DIR/etc/netplan/
-    sudo cp /tmp/netplan-config.yaml $DIR/etc/netplan/config.yaml
+    sudo cp $QEMU_IMG_ROOT/netplan-config.yaml $DIR/etc/netplan/config.yaml
+    if [ $QEMU_IMG_TYPE == "ubuntu" ]; then
+       # Update sources.list to install packages like meson
+       sudo sed -i -e 's/$/ restricted universe/' $DIR/etc/apt/sources.list
+    fi
 
     echo "#! /bin/bash
 stty rows 80 cols 132
-mount -t 9p -o trans=virtio homeshare /home/fan
+mount -t 9p -o trans=virtio homeshare /home/cxl
 mount -t 9p -o trans=virtio modshare /lib/modules
-" > /tmp/rc.local
-    chmod a+x /tmp/rc.local
-    sudo cp /tmp/rc.local $DIR/etc/
-    sudo mkdir -p $DIR/home/fan
+" > $QEMU_IMG_ROOT/rc.local
+    chmod a+x $QEMU_IMG_ROOT/rc.local
+    sudo cp $QEMU_IMG_ROOT/rc.local $DIR/etc/
+    sudo mkdir -p $DIR/home/cxl
     sudo mkdir -p $DIR/lib/modules/
 
     sudo chroot $DIR passwd -d root
     sudo chroot $DIR apt-get update
-    sudo chroot $DIR apt-get install -y ssh netplan.io
+    sudo chroot $DIR apt-get install -y ssh vim netplan.io
     sudo umount $DIR
 
-    echo_task "Convert raw image to qcow2"
-    qemu-img convert -O qcow2 $IMG /tmp/qemu-image.qcow2
-    rmdir $DIR
+    if [ ! -d "$QEMU_IMG_ROOT" ]; then
+        echo_task "Create the qemu img root if not exist already..."
+        mkdir -p $QEMU_IMG_ROOT
+    fi
 
-    ssh-keygen -f "/home/fan/.ssh/known_hosts" -R "[localhost]:2024"
+    echo_task "Convert raw image to qcow2"
+    qemu-img convert -O qcow2 $IMG $QEMU_IMG_ROOT/qemu-image.qcow2
+    rmdir $DIR
+    rm $IMG
+    rm -f  $QEMU_IMG_ROOT/authorized_keys
+    rm -f  $QEMU_IMG_ROOT/netplan-config.yaml
+    rm -f $QEMU_IMG_ROOT/rc.local
+
+    ssh-keygen -f  ~/.ssh/known_hosts -R "[localhost]:$SSH_PORT"
     echo_task "qemu image: $IMG created!"
-    exit
 }
 
 qemu_setup() {
@@ -580,10 +647,6 @@ qemu_setup() {
     if [ "$url" == "" ]; then
         echo "Error: missing url for qemu git clone"
         exit
-    fi
-
-    if [ ! -d "$QEMU_ROOT" ]; then
-        mkdir -p $QEMU_ROOT
     fi
 
     sudo apt install libglib2.0-dev libgcrypt20-dev zlib1g-dev \
@@ -616,10 +679,11 @@ kernel_setup() {
     if [ ! -d "$KERNEL_ROOT" ]; then
         echo_task "Create the kernel root if not exist already..."
         mkdir -p $KERNEL_ROOT
-
         cd $KERNEL_ROOT
         echo_task "git clone -b $kernel_branch --single-branch $url $KERNEL_ROOT"
         git clone -b $kernel_branch --single-branch $url $KERNEL_ROOT
+        #cp -rf ../linux-fixes $KERNEL_ROOT
+        #cd $KERNEL_ROOT
     else
         echo_task "$KERNEL_ROOT exists, try checking out branch ($kernel_branch)"
         cd $KERNEL_ROOT
@@ -631,8 +695,8 @@ kernel_setup() {
             echo -n "input \"clone\" to continue, or else exit: "
             read choice
             if [ "$choice" == "clone" ]; then
-                mkdir /tmp/old-kernel-dir/
-                mv * /tmp/old-kernel-dir/
+                mkdir $TMP_DIR/old-kernel-dir/
+                mv * $TMP_DIR/old-kernel-dir/
                 echo_task "git clone -b $kernel_branch --single-branch $url $KERNEL_ROOT"
                 git clone -b $kernel_branch --single-branch $url $KERNEL_ROOT
             else
@@ -657,15 +721,22 @@ kernel_setup() {
     else
         echo "Copy the example config as .config"
         cp $cur_dir/kconfig.example $KERNEL_ROOT/.config
+        make menuconfig
     fi
 
     echo_task "Compile the kernel in $KERNEL_ROOT"
     cd $KERNEL_ROOT
-    make -j 16
+    make -j $nproc
 
     echo_task "Install kernel modules"
-    sudo make modules_install
-    
+    #sudo make modules_install
+    # Install to $MODULES_DIR and share it with VM
+    sudo make INSTALL_MOD_PATH=$MODULES_DIR modules_install
+    # INSTALL_MOD_PATH created lib/modules/<actual modules floder> folder in $MODULES_DIR
+    # so copy the actual modules folder and remove extra lib/modules folder
+    sudo mv $MODULES_DIR/lib/modules/* $MODULES_DIR
+    sudo rm -rf $MODULES_DIR/lib
+
     echo_task "$0 completed."
 }
 
@@ -682,8 +753,8 @@ gdb_qemu() {
 
 gdb_ndctl() {
     opt=$1
-    echo ssh root@localhost -p $ssh_port "cd ndctl; gdb --args build/cxl/$opt"
-    ssh root@localhost -p $ssh_port "cd ndctl; gdb --args build/cxl/$opt"
+    echo ssh root@localhost -p $SSH_PORT "cd ndctl; gdb --args build/cxl/$opt"
+    ssh root@localhost -p $SSH_PORT "cd ndctl; gdb --args build/cxl/$opt"
 }
 
 setup_ndctl() {
@@ -694,9 +765,9 @@ setup_ndctl() {
         url=https://github.com/pmem/ndctl.git
     fi
 
-    ssh root@localhost -p $ssh_port "apt-get install -y git meson bison pkg-config cmake libkmod-dev libudev-dev uuid-dev libjson-c-dev libtraceevent-dev libtracefs-dev asciidoctor keyutils libudev-dev libkeyutils-dev libiniparser-dev"
-    ssh root@localhost -p $ssh_port "git clone $url "
-    ssh root@localhost -p $ssh_port "\
+    ssh root@localhost -p $SSH_PORT "apt-get install -y git meson bison pkg-config cmake libkmod-dev libudev-dev uuid-dev libjson-c-dev libtraceevent-dev libtracefs-dev asciidoctor keyutils libudev-dev libkeyutils-dev libiniparser-dev"
+    ssh root@localhost -p $SSH_PORT "git clone $url "
+    ssh root@localhost -p $SSH_PORT "\
         cd ndctl;\
         meson setup build;\
         meson compile -C build;\
@@ -704,7 +775,7 @@ setup_ndctl() {
     "
     echo "**********************"
     echo "cxl list:"
-    ssh root@localhost -p $ssh_port "cxl list"
+    ssh root@localhost -p $SSH_PORT "cxl list"
     echo "**********************"
     if [ "$?" != "0" ];then
         echo_task "Install ndctl failed!"
@@ -719,19 +790,45 @@ cxl_test() {
 }
 
 exec_cmd() {
-    if [ ! -f /tmp/qemu-status ];then
+    if [ ! -f $TMP_DIR/qemu-status ];then
         echo "Warning: qemu is not running, skip executing command!"
     fi
 
-    running=`cat /tmp/qemu-status | grep -c "QEMU:running"`
+    running=`cat $TMP_DIR/qemu-status | grep -c "QEMU:running"`
     if [ $running -eq 0 ];then
         echo "Warning: qemu is not running, skip executing command!"
     else
         if [ -n "$cmd_str" ]; then
             echo "Qemu: execute \"$cmd_str\" on VM"
-            ssh root@localhost -p $ssh_port "$cmd_str"
+            ssh root@localhost -p $SSH_PORT "$cmd_str"
         fi
     fi
+}
+
+create_cxl_dev_env()
+{
+    cur_dir=`pwd`
+
+    cd $cur_dir
+    # 1. Create debootstrap qemu Image
+    create_qemu_image
+
+    # 2. Clone and builds Qemu
+    cd $cur_dir
+    qemu_setup
+
+    # 3. Clones and builds kernel
+    cd $cur_dir
+    kernel_setup
+
+    # 4. Run Qemu
+    cd $cur_dir
+    topo=$(get_cxl_topology $TOPO)
+    run_qemu "$topo"
+
+    # 5. Install ndclt in Qemu VM
+    cd $cur_dir
+    setup_ndctl $ndctl_url
 }
 
 set_default_options
@@ -749,9 +846,9 @@ parse_args() {
             -K|--kernel_root) KERNEL_ROOT="$2"; shift ;;
             -BK|--deploy-kernel) deploy_kernel=true ;;
             -BQ|--build-qemu) build_qemu=true ;;
+            --create-cxl-env) create_cxl_env=true ;;
             --create-image) create_image=true ;;
             --cxl) test_cxl=true ;;
-            --image) image_name="$2"; shift ;;
             --install-ndctl) install_ndctl=true ;;
             --create-topo) gen_topo=true ;;
             --ndctl-url) ndctl_url=$2; shift ;;
@@ -761,7 +858,7 @@ parse_args() {
             --qemu-branch) qemu_branch=$2; shift ;;
             --dmesg-cxl) print_dmesg=true ;;
             --kernel-branch) kernel_branch=$2; shift ;;
-            -P|--port) ssh_port="$2"; shift ;;
+            -P|--port) SSH_PORT="$2"; shift ;;
             -L|--login) login=true ;;
             -R|--run) run=true ;;
             --reset) reset=true ;;
@@ -782,6 +879,7 @@ parse_args() {
             --destroy-region) region_destroy=true;;
             --disable-region) region_disable=true;;
             --issue-qmp) issue_qmp=true; qmp_file="$2"; shift;;
+            --example) example; exit;;
             -H|--help) help; exit;;
             *) echo "Unknown parameter passed: $1"; exit 1 ;;
         esac
@@ -789,34 +887,26 @@ parse_args() {
     done
 }
 
-if [ ! -f $default_vars_file ];then
-    warning "default vars file not found!"
-else
-    source "$default_vars_file"
-fi
-
 parse_args "$@"
 
-if [ ! -f $default_vars_file ] && [ "$opt_vars_file" == "" -o ! -f "$opt_vars_file" ] ;then
-    error "both default and optional vars file not found, try 
-    1) create $default_vars_file from run_vars.example, or 
-    2) pass optional vars file with -F/vars-file option"
-    exit 1
-fi
+## REVISIT: These options just add more complexity, We should remove for now
+##	    We should even remove opt_vars_file for now
+#if [ ! -f $default_vars_file ] && [ "$opt_vars_file" == "" -o ! -f "$opt_vars_file" ] ;then
+#    error "both default and optional vars file not found, try
+#    1) create $default_vars_file from run_vars.example, or
+#    2) pass optional vars file with -F/vars-file option"
+#    exit 1
+#fi
+#
+#if [ "$opt_vars_file" != "" -o -f "$opt_vars_file" ] ;then
+#    warning "Default vars are overwritten by optional vars file"
+#    source $opt_vars_file
+#fi
 
-if [ "$opt_vars_file" != "" -o -f "$opt_vars_file" ] ;then
-    warning "Default vars are overwritten by optional vars file"
-    source $opt_vars_file
-fi
-
-if [ -n "$image_name" ];then
-    QEMU_IMG=$image_name
-fi
-
-if [ ! -s "$ssh_port" ];then
-    ssh_port="2024"
-fi
-net_config="-netdev user,id=network0,hostfwd=tcp::$ssh_port-:22 -device e1000,netdev=network0" 
+## REVISIT: This is not required, as we are updating SSH_PORT from .vars.config
+#if [ ! -s "$ssh_port" ];then
+#    ssh_port="2024"
+#fi
 
 display_options
 
@@ -837,8 +927,13 @@ if $setup_kernel; then
     kernel_setup
 fi
 
-if $create_image && [ -n "$image_name" ];then
+if $create_image; then
     create_qemu_image
+    exit
+fi
+
+if $create_cxl_env; then
+    create_cxl_dev_env
 fi
 
 if $issue_qmp; then
@@ -849,13 +944,9 @@ if $issue_qmp; then
    issue_qmp_cmd
 fi
 
-if $print_dmesg; then 
+if $print_dmesg; then
     display_dmesg
 fi
-
-QEMU=$QEMU_ROOT/build/qemu-system-x86_64
-KERNEL_PATH=$KERNEL_ROOT/arch/x86/boot/bzImage
-
 
 if $run; then
     if $gen_topo; then
@@ -877,6 +968,7 @@ if $run; then
     fi
 
     if  [ ! -f "$QEMU_IMG" ];then
+	echo "qemu image path: $QEMU_IMG"
         error "qemu image not found!"
         exit 1
     fi
@@ -887,8 +979,9 @@ if $run; then
 
     run_qemu "$topo"
 fi
+
 if $login; then
-    ssh root@localhost -p $ssh_port
+    ssh root@localhost -p $SSH_PORT
 fi
 
 if $shutdown; then
@@ -959,4 +1052,3 @@ fi
 if $region_destroy; then
     destroy_cxl_region
 fi
-

@@ -168,7 +168,7 @@ def parse_topo(root, p="", s=""):
             name, rs = create_fmw(size=size, ig=ig)
             s += rs
             return s
-            
+
     for child in root:
         s = parse_topo(child, name, s)
     return s
